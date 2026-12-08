@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>💜 Por que eu curti?</title>
+<style>
+  :root { --bg:#14121c; --card:#1f1c2b; --card2:#29253a; --txt:#efeaf7; --sub:#a59fb8; --roxo:#9b6dff; --verde:#3ecf8e; --verm:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font-family:system-ui, "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:rgba(20,18,28,.96); backdrop-filter:blur(6px); padding:14px 18px 10px; border-bottom:1px solid #2e2a40; }
+  h1 { margin:0 0 4px; font-size:1.5em; }
+  .sub { color:var(--sub); font-size:.95em; margin:0 0 10px; }
+  .barra { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .aba, .filtro { border:0; border-radius:999px; padding:9px 16px; font-size:1em; cursor:pointer; background:var(--card2); color:var(--txt); }
+  .aba.on { background:var(--roxo); color:#fff; font-weight:600; }
+  .filtro.on { background:var(--verde); color:#0b1a12; font-weight:600; }
+  input[type=search] { flex:1; min-width:180px; padding:9px 14px; border-radius:999px; border:1px solid #3a3550; background:var(--card); color:var(--txt); font-size:1em; }
+  .prog { margin-top:8px; height:8px; background:var(--card2); border-radius:9px; overflow:hidden; }
+  .prog i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--roxo),var(--verde)); transition:width .3s; }
+  .progtxt { color:var(--sub); font-size:.85em; margin-top:4px; }
+  main { padding:16px; display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px; }
+  .card { background:var(--card); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; border:2px solid transparent; }
+  .card.feito { border-color:var(--verde); }
+  .card.nao { border-color:var(--verm); opacity:.75; }
+  .capa { position:relative; display:block; aspect-ratio:16/9; background:#000; }
+  .capa img { width:100%; height:100%; object-fit:cover; display:block; }
+  .capa .dur { position:absolute; right:8px; bottom:8px; background:rgba(0,0,0,.8); padding:2px 7px; border-radius:6px; font-size:.85em; }
+  .capa .ok { position:absolute; left:8px; top:8px; background:var(--verde); color:#0b1a12; padding:3px 9px; border-radius:999px; font-weight:700; font-size:.85em; display:none; }
+  .card.feito .capa .ok { display:block; }
+  .mosaico { display:grid; grid-template-columns:1fr 1fr; aspect-ratio:16/9; gap:2px; background:#000; }
+  .mosaico img { width:100%; height:100%; object-fit:cover; display:block; }
+  .info { padding:10px 12px 4px; }
+  .tit { font-weight:600; line-height:1.3; font-size:1em; }
+  .meta { color:var(--sub); font-size:.85em; margin-top:4px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; padding:8px 12px; }
+  .chip { border:1px solid #3a3550; background:var(--card2); color:var(--txt); border-radius:999px; padding:5px 10px; font-size:.88em; cursor:pointer; }
+  .chip.on { background:var(--roxo); border-color:var(--roxo); color:#fff; }
+  .chip.neg.on { background:var(--verm); border-color:var(--verm); }
+  textarea { margin:0 12px 12px; width:calc(100% - 24px); min-height:58px; resize:vertical; border-radius:10px; border:1px solid #3a3550; background:#17141f; color:var(--txt); padding:8px 10px; font:inherit; font-size:.95em; }
+  .mais { grid-column:1/-1; text-align:center; padding:10px 0 30px; }
+  .mais button { border:0; border-radius:999px; padding:12px 26px; font-size:1.05em; background:var(--roxo); color:#fff; cursor:pointer; }
+  .vazio { grid-column:1/-1; text-align:center; color:var(--sub); padding:40px; font-size:1.1em; }
+  .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:var(--verde); color:#0b1a12; padding:10px 18px; border-radius:999px; font-weight:600; opacity:0; transition:opacity .3s; pointer-events:none; }
+  .toast.on { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>💜 Por que eu curti?</h1>
+  <p class="sub">Toque nos motivos 👆 e, se quiser, escreva com as suas palavras ✍️ Tudo salva sozinho e chega pro Claude 📨</p>
+  <div class="barra">
+    <button class="aba on" data-aba="canais">📺 Canais</button>
+    <button class="aba" data-aba="videos">🎬 Vídeos</button>
+    <button class="filtro" id="soFalta">⏳ Só os que faltam</button>
+    <input type="search" id="busca" placeholder="🔎 Procurar título ou canal...">
+  </div>
+  <div class="prog"><i id="progBarra"></i></div>
+  <div class="progtxt" id="progTxt"></div>
+</header>
+<main id="lista"></main>
+<div class="toast" id="toast">✅ Salvo!</div>
+
+<script>
+const VIDEOS = __VIDEOS__;   // [id, titulo, canal, duracao, ano-mes, categoria]
+const CANAIS = __CANAIS__;   // [nome, quantidade, [ids]]
+const TOPICO = "https://ntfy.sh/__TOPICO__";
+const MOTIVOS = [
+  "📖 História / lore", "🧠 Análise / explicação", "😂 Me faz rir", "😱 Terror / medo", "🎮 Jogo que eu jogo",
+  "🏆 Troféu / guia", "🔧 Tutorial útil", "🤯 Curiosidade", "😢 Me emocionou", "🎙️ Jeito de falar / narrar",
+  "👫 Vida real / casal", "🎬 Filme / série", "🐉 RPG / fantasia", "🎵 Música", "⚔️ Ação / luta"
+];
+const NEGATIVOS = ["💔 Não ligo mais", "🤷 Curti à toa"];
+const CHAVE = "curtidos-respostas-v1";
+let resp = JSON.parse(localStorage.getItem(CHAVE) || "{}");
+let aba = "canais", soFalta = false, busca = "", mostrando = 60;
+const capa = id => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function respondido(k) { const r = resp[k]; return r && ((r.r && r.r.length) || (r.c && r.c.trim())); }
+
+function progresso() {
+  const total = aba === "canais" ? CANAIS.length : VIDEOS.length;
+  const pre = aba === "canais" ? "c:" : "v:";
+  const feitos = Object.keys(resp).filter(k => k.startsWith(pre) && respondido(k)).length;
+  document.getElementById("progBarra").style.width = (100 * feitos / Math.max(total, 1)) + "%";
+  document.getElementById("progTxt").textContent =
+    `${aba === "canais" ? "📺 Canais" : "🎬 Vídeos"}: ${feitos} de ${total} respondidos` +
+    (aba === "canais" ? "  ·  só aparecem canais com 2 ou mais vídeos curtidos" : "  ·  do mais recente pro mais antigo");
+}
+
+let timers = {};
+function salvar(k, rotulo) {
+  localStorage.setItem(CHAVE, JSON.stringify(resp));
+  clearTimeout(timers[k]);
+  timers[k] = setTimeout(() => {
+    const r = resp[k] || {};
+    fetch(TOPICO, { method: "POST", body: JSON.stringify({ k, n: rotulo, r: r.r || [], c: r.c || "", t: Date.now() }) })
+      .then(() => toast("✅ Salvo!")).catch(() => toast("⚠️ Sem internet, tenta de novo"));
+  }, 1200);
+  progresso();
+}
+
+function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 1400); }
+
+function chipsHTML(k) {
+  const sel = (resp[k] && resp[k].r) || [];
+  return MOTIVOS.map(m => `<button class="chip${sel.includes(m) ? " on" : ""}" data-k="${esc(k)}" data-m="${esc(m)}">${esc(m)}</button>`).join("") +
+         NEGATIVOS.map(m => `<button class="chip neg${sel.includes(m) ? " on" : ""}" data-k="${esc(k)}" data-m="${esc(m)}">${esc(m)}</button>`).join("");
+}
+
+function classe(k) {
+  const r = resp[k];
+  if (r && r.r && NEGATIVOS.some(n => r.r.includes(n))) return "card nao";
+  return respondido(k) ? "card feito" : "card";
+}
+
+function cardVideo(v) {
+  const k = "v:" + v[0];
+  return `<div class="${classe(k)}" data-card="${esc(k)}" data-rotulo="${esc(v[1] + " — " + v[2])}">
+    <a class="capa" href="https://www.youtube.com/watch?v=${v[0]}" target="_blank" rel="noopener">
+      <img loading="lazy" src="${capa(v[0])}" alt=""><span class="dur">${esc(v[3])}</span><span class="ok">✅ respondido</span></a>
+    <div class="info"><div class="tit">${esc(v[1])}</div><div class="meta">📺 ${esc(v[2])} · 📅 ${esc(v[4])} ${v[5] ? "· " + esc(v[5]) : ""}</div></div>
+    <div class="chips">${chipsHTML(k)}</div>
+    <textarea data-k="${esc(k)}" placeholder="✍️ Por que você gostou desse vídeo?">${esc((resp[k] && resp[k].c) || "")}</textarea>
+  </div>`;
+}
+
+function cardCanal(c) {
+  const k = "c:" + c[0];
+  const imgs = c[2].concat(c[2]).slice(0, 4).map(id => `<img loading="lazy" src="${capa(id)}" alt="">`).join("");
+  const url = c[3] ? "https://www.youtube.com/channel/" + c[3] : "https://www.youtube.com/results?search_query=" + encodeURIComponent(c[0]);
+  return `<div class="${classe(k)}" data-card="${esc(k)}" data-rotulo="${esc("Canal: " + c[0])}">
+    <a class="capa" href="${url}" target="_blank" rel="noopener"><div class="mosaico">${imgs}</div>
+      <span class="dur">❤️ ${c[1]} vídeos curtidos</span><span class="ok">✅ respondido</span></a>
+    <div class="info"><div class="tit">📺 ${esc(c[0])}</div></div>
+    <div class="chips">${chipsHTML(k)}</div>
+    <textarea data-k="${esc(k)}" placeholder="✍️ O que você gosta nesse canal?">${esc((resp[k] && resp[k].c) || "")}</textarea>
+  </div>`;
+}
+
+function filtrar() {
+  const q = busca.toLowerCase();
+  if (aba === "canais") return CANAIS.filter(c => (!q || c[0].toLowerCase().includes(q)) && (!soFalta || !respondido("c:" + c[0])));
+  return VIDEOS.filter(v => (!q || (v[1] + " " + v[2]).toLowerCase().includes(q)) && (!soFalta || !respondido("v:" + v[0])));
+}
+
+function desenhar() {
+  const itens = filtrar();
+  const lista = document.getElementById("lista");
+  if (!itens.length) { lista.innerHTML = `<div class="vazio">🎉 Nada por aqui! ${soFalta ? "Você respondeu tudo dessa aba!" : ""}</div>`; progresso(); return; }
+  const fatia = itens.slice(0, mostrando);
+  lista.innerHTML = fatia.map(aba === "canais" ? cardCanal : cardVideo).join("") +
+    (itens.length > mostrando ? `<div class="mais"><button id="btnMais">⬇️ Mostrar mais (${itens.length - mostrando} restantes)</button></div>` : "");
+  progresso();
+}
+
+document.addEventListener("click", e => {
+  const ab = e.target.closest(".aba");
+  if (ab) { aba = ab.dataset.aba; mostrando = 60; document.querySelectorAll(".aba").forEach(b => b.classList.toggle("on", b === ab)); desenhar(); window.scrollTo(0, 0); return; }
+  if (e.target.id === "soFalta") { soFalta = !soFalta; e.target.classList.toggle("on", soFalta); mostrando = 60; desenhar(); return; }
+  if (e.target.id === "btnMais") { mostrando += 60; desenhar(); return; }
+  const ch = e.target.closest(".chip");
+  if (ch) {
+    const k = ch.dataset.k, m = ch.dataset.m;
+    resp[k] = resp[k] || { r: [], c: "" };
+    const i = resp[k].r.indexOf(m);
+    if (i >= 0) resp[k].r.splice(i, 1); else resp[k].r.push(m);
+    ch.classList.toggle("on", i < 0);
+    const card = ch.closest("[data-card]");
+    card.className = classe(k);
+    salvar(k, card.dataset.rotulo);
+  }
+});
+document.addEventListener("input", e => {
+  if (e.target.matches("textarea[data-k]")) {
+    const k = e.target.dataset.k;
+    resp[k] = resp[k] || { r: [], c: "" };
+    resp[k].c = e.target.value;
+    const card = e.target.closest("[data-card]");
+    card.className = classe(k);
+    salvar(k, card.dataset.rotulo);
+  }
+  if (e.target.id === "busca") { busca = e.target.value; mostrando = 60; desenhar(); }
+});
+desenhar();
+</script>
+</body>
+</html>
